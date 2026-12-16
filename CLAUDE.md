@@ -94,6 +94,8 @@ Nothing here has run against a live Bling account yet. Treat these as open:
 - whether query booleans want `"true"/"false"` or `1/0` (isolated in `_core._normalizar_params`);
 - whether every module's array filters use the `[]` suffix (`idsProdutos[]`, `gtins[]` confirmed);
 - whether Bling sends `Retry-After` on 429 (backoff covers both paths);
+- whether a PUT accepts `dataValidade: null`: a zeroed date (`"0000-00-00"`) reads as `None`,
+  so a read-modify-write sends `null` where Bling had sent the zero string;
 - what `GET /nfe/documento/{chaveAcesso}` returns and what its format param is called;
 - whether `GET /empresas/me/dados-basicos` returns the same `companyId` webhooks carry;
 - IP-block responses are presumably edge/WAF HTML, not the JSON envelope — `parse` degrades to

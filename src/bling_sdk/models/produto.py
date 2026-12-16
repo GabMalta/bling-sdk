@@ -174,7 +174,10 @@ class Produto(BlingModel):
     condicao: int | None = None
     frete_gratis: bool | None = None
     marca: str | None = None
-    duns: str | None = None
+    #: DUN-14 codes. An array, empty when the account lacks the Checkin de Recebimentos
+    #: module. Kept as ``None`` by default and never coerced: on PUT/PATCH an omitted or
+    #: null ``duns`` keeps the stored codes, while any array -- even ``[]`` -- replaces them.
+    duns: list[str] | None = None
     link_externo: str | None = None
     observacoes: str | None = None
     imagem_url: str | None = Field(None, alias="imagemURL")

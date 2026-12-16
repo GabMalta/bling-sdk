@@ -548,3 +548,14 @@ def test_excluir_muitos_manda_ids_como_array(cliente):
 def test_httpx_response_nao_e_necessario_para_respx():
     """Guarda-chuva: garante que httpx esta importavel no modulo de teste."""
     assert httpx.Response is not None
+
+
+@respx.mock
+def test_obter_produto_real_valida_no_modelo(cliente):
+    """Issue #1: dataValidade "0000-00-00" e duns [] quebravam produtos.obter."""
+    from test_models import PRODUTO_REAL
+
+    respx.get(f"{HOST}/produtos/1").respond(json={"data": PRODUTO_REAL})
+    p = cliente.produtos.obter(1)
+    assert p.data_validade is None and p.duns == []
+    assert len(p.variacoes) == 19

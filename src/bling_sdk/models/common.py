@@ -12,7 +12,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Annotated, Any
 
-from pydantic import AliasGenerator, BaseModel, ConfigDict, PlainSerializer
+from pydantic import AliasGenerator, BaseModel, BeforeValidator, ConfigDict, PlainSerializer
 
 from ..config import FORMATO_DATA, FORMATO_DATA_HORA
 
@@ -69,11 +69,32 @@ class Ref(BlingModel):
     id: int | None = None
 
 
-#: Bling emits and accepts "2024-09-27", never a datetime, for plain date fields.
-Data = Annotated[date, PlainSerializer(lambda v: v.strftime(FORMATO_DATA), return_type=str)]
+#: How Bling spells "no date": a zeroed date or datetime, or an empty string. It returns
+#: ``dataValidade: "0000-00-00"`` on every product without a shelf life, on the product and
+#: on each variation, so a strict date type fails on ordinary records.
+_DATAS_VAZIAS = frozenset({"", "0000-00-00", "0000-00-00 00:00:00"})
+
+
+def _data_vazia_para_none(valor: Any) -> Any:
+    if isinstance(valor, str) and valor.strip() in _DATAS_VAZIAS:
+        return None
+    return valor
+
+
+#: Bling emits and accepts "2024-09-27", never a datetime, for plain date fields. A zeroed
+#: date ("0000-00-00") or "" reads as ``None``.
+Data = Annotated[
+    date | None,
+    BeforeValidator(_data_vazia_para_none),
+    PlainSerializer(lambda v: v.strftime(FORMATO_DATA), return_type=str, when_used="unless-none"),
+]
 
 #: Bling emits "2024-09-27 11:24:56" -- a space, not the ISO "T". Pydantic's default
-#: serializer would write the T back and Bling rejects it.
+#: serializer would write the T back and Bling rejects it. A zeroed value reads as ``None``.
 DataHora = Annotated[
-    datetime, PlainSerializer(lambda v: v.strftime(FORMATO_DATA_HORA), return_type=str)
+    datetime | None,
+    BeforeValidator(_data_vazia_para_none),
+    PlainSerializer(
+        lambda v: v.strftime(FORMATO_DATA_HORA), return_type=str, when_used="unless-none"
+    ),
 ]

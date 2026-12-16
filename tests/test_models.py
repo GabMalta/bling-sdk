@@ -179,3 +179,66 @@ def test_decimal_entra_como_float():
 def test_blingmodel_base_aceita_qualquer_coisa():
     m = BlingModel.model_validate({"o": "que", "vier": [1]})
     assert m.model_extra == {"o": "que", "vier": [1]}
+
+
+#: The shape GET /produtos/{id} really returns for a variation parent with no shelf life
+#: and no DUN codes (issue #1): zeroed dates and an empty ``duns`` array, on the product
+#: and on every variation.
+def _variacao(i: int) -> dict:
+    return {
+        "id": 100 + i,
+        "nome": f"Tecido Tam:{i}",
+        "codigo": f"TEC-{i}",
+        "formato": "S",
+        "dataValidade": "0000-00-00",
+        "duns": [],
+        "variacao": {"nome": f"Tam:{i}", "ordem": i, "produtoPai": {"id": 1}},
+    }
+
+
+PRODUTO_REAL = {
+    "id": 1,
+    "nome": "Tecido",
+    "codigo": "TEC",
+    "preco": 39.9,
+    "tipo": "P",
+    "situacao": "A",
+    "formato": "V",
+    "dataValidade": "0000-00-00",
+    "duns": [],
+    "gtin": "",
+    "variacoes": [_variacao(i) for i in range(19)],
+}
+
+
+def test_produto_real_com_data_zerada_e_duns_vazio_valida():
+    p = Produto.model_validate(PRODUTO_REAL)
+    assert p.data_validade is None and p.duns == []
+    assert len(p.variacoes) == 19
+    assert all(v.data_validade is None and v.duns == [] for v in p.variacoes)
+
+
+def test_datas_vazias_viram_none():
+    for vazia in ("0000-00-00", "", " "):
+        assert Produto.model_validate({"dataValidade": vazia}).data_validade is None
+    for vazia in ("0000-00-00 00:00:00", "0000-00-00", ""):
+        assert NotaFiscal.model_validate({"dataEmissao": vazia}).data_emissao is None
+
+
+def test_data_invalida_de_verdade_continua_falhando():
+    import pytest
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError):
+        Produto.model_validate({"dataValidade": "2026-13-01"})
+
+
+def test_data_none_serializa_como_null():
+    assert Produto(data_validade=None).bruto() == {"dataValidade": None}
+
+
+def test_duns_e_lista_e_nao_e_coagido():
+    """``[]`` substitui a lista no PUT e ``null`` mantem: os dois nao podem se confundir."""
+    assert Produto.model_validate({"duns": ["17891234567895"]}).duns == ["17891234567895"]
+    assert Produto.model_validate({"duns": []}).bruto() == {"duns": []}
+    assert Produto(nome="x").bruto() == {"nome": "x"}
